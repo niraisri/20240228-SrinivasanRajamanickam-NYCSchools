@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'jacoco'
 }
 
 android {
@@ -32,6 +33,35 @@ android {
     buildFeatures {
         dataBinding = true
     }
+    testOptions {
+        unitTests.all {
+            jacoco {
+                includeNoLocationClasses = true
+                excludes = ['jdk.internal.*']
+            }
+        }
+    }
+}
+
+task jacocoTestReport(type: JacocoReport, dependsOn: 'testDebugUnitTest') {
+    group = 'verification'
+    description = 'Generates a JaCoCo coverage report for the debug unit tests.'
+
+    reports {
+        html.required = true
+        xml.required = true
+    }
+
+    def excludes = [
+            '**/R.class', '**/R$*.class', '**/BuildConfig.*', '**/Manifest*.*',
+            '**/databinding/**', '**/DataBinder*.*', '**/*_Impl*.*'
+    ]
+    classDirectories.setFrom(files(
+            fileTree(dir: "$buildDir/tmp/kotlin-classes/debug", excludes: excludes),
+            fileTree(dir: "$buildDir/intermediates/javac/debug/classes", excludes: excludes)
+    ))
+    sourceDirectories.setFrom(files('src/main/java'))
+    executionData.setFrom(fileTree(dir: buildDir, includes: ['**/*.exec']))
 }
 
 dependencies {
@@ -50,7 +80,7 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.mockito:mockito-inline:3.7.0'
     testImplementation 'androidx.arch.core:core-testing:2.1.0'
-    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.0"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.6.4"
     androidTestImplementation 'org.mockito:mockito-android:2.12.0'
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.3'
