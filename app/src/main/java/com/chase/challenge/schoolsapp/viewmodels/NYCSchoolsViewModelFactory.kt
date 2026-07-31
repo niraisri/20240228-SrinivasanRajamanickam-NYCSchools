@@ -9,8 +9,10 @@ class NYCSchoolsViewModelFactory : ViewModelProvider.Factory {
 
     @Throws(IllegalArgumentException::class)
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return NYCSchoolsViewModel(nycRestClient = NYCSchoolsRestClient()) as T
-
-        throw IllegalArgumentException("Unknown ViewModel class")
+        if (modelClass.isAssignableFrom(NYCSchoolsViewModel::class.java)) {
+            @Suppress("UNCHECKED_CAST")
+            return NYCSchoolsViewModel(nycRestClient = NYCSchoolsRestClient()) as T
+        }
+        throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }
 }

@@ -20,7 +20,8 @@ import com.chase.challenge.schoolsapp.data.SchoolListItem
 import com.chase.challenge.schoolsapp.databinding.ActivityMainBinding
 import com.chase.challenge.schoolsapp.viewmodels.NYCSchoolsViewModel
 import com.chase.challenge.schoolsapp.viewmodels.NYCSchoolsViewModelFactory
-import com.chase.challenge.schoolsapp.viewmodels.SocketTimeoutException
+import com.chase.challenge.schoolsapp.viewmodels.SchoolsError
+import com.chase.challenge.schoolsapp.viewmodels.SchoolsRequest
 
 
 class MainActivity : AppCompatActivity() {
@@ -37,25 +38,11 @@ class MainActivity : AppCompatActivity() {
 
         viewModel = ViewModelProvider(this, NYCSchoolsViewModelFactory())[NYCSchoolsViewModel::class.java]
 
-        try {
-            //Checking network connection before fetching schools
-            if(viewModel.isConnectedToNetwork(this))
-                viewModel.fetchListOfSchools()
-            else
-                showDialog(getString(R.string.error), getString(R.string.network_error_message), true)
-        }catch (e: SocketTimeoutException){
-            val builder: AlertDialog.Builder = AlertDialog.Builder(this)
-            builder.setTitle(getString(R.string.error))
-            builder.setMessage(getString(R.string.generic_error_message))
-            val dialog: AlertDialog = builder.create()
-            builder.setPositiveButton(getString(R.string.retry)
-            ) { dialog, which ->
-                dialog.dismiss()
-                viewModel.fetchListOfSchools()
-            }
-
-            dialog.show()
-        }
+        //Checking network connection before fetching schools
+        if (viewModel.isConnectedToNetwork(this))
+            viewModel.fetchListOfSchools()
+        else
+            showDialog(getString(R.string.error), getString(R.string.network_error_message), true)
 
         binding.viewModel = viewModel
         binding.schoolsListRv.apply {
@@ -68,6 +55,10 @@ class MainActivity : AppCompatActivity() {
             val message = String.format(getString(R.string.score_message), schoolAndScoreItem.sat_critical_reading_avg_score, schoolAndScoreItem.sat_writing_avg_score, schoolAndScoreItem.sat_math_avg_score)
             showDialog(getString(R.string.title_school_scores), message, false)
         }
+
+        viewModel.errorLiveData.observe(this, Observer { error ->
+            showErrorDialog(error)
+        })
 
         viewModel.schoolListLiveData.observe(this, Observer { schoolList ->
             // onResponse of school list API
@@ -86,6 +77,27 @@ class MainActivity : AppCompatActivity() {
             Log.i(TAG, "School list size after merging : " + schoolAndScoreList.size.toString())
             viewModel.setAdapterData(schoolAndScoreList)
         })
+    }
+
+    private fun showErrorDialog(error: SchoolsError) {
+        Log.e(TAG, "Failed to load ${error.request}", error.cause)
+        binding.progressBar.visibility = View.GONE
+        val message =
+            if (error.isNetworkError) getString(R.string.network_error_message)
+            else getString(R.string.generic_error_message)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.error))
+            .setMessage(message)
+            .setPositiveButton(getString(R.string.retry)) { dialog, _ ->
+                dialog.dismiss()
+                binding.progressBar.visibility = View.VISIBLE
+                when (error.request) {
+                    SchoolsRequest.SCHOOL_LIST -> viewModel.fetchListOfSchools()
+                    SchoolsRequest.SCHOOL_SCORES -> viewModel.fetchSchoolScores()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.dismiss() }
+            .show()
     }
 
     private fun showDialog(title: String, message: String, isFinish: Boolean) {

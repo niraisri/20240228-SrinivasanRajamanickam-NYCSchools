@@ -18,13 +18,13 @@ class NYCSchoolsRestClient  {
         .client(httpClient.build())
         .build()
 
-    var cityOfNewYorkApi: NYCSchoolsApi? = retrofit.create(NYCSchoolsApi::class.java)
+    var cityOfNewYorkApi: NYCSchoolsApi = retrofit.create(NYCSchoolsApi::class.java)
 
-    suspend fun getListOfSchools(): SchoolList? {
-        return cityOfNewYorkApi?.getListOfSchools()
+    suspend fun getListOfSchools(): SchoolList {
+        return cityOfNewYorkApi.getListOfSchools()
     }
 
-    suspend fun getScoreOfSchools(): SchoolScoreList? {
-        return cityOfNewYorkApi?.getScoreOfSchools()
+    suspend fun getScoreOfSchools(): SchoolScoreList {
+        return cityOfNewYorkApi.getScoreOfSchools()
     }
 }
