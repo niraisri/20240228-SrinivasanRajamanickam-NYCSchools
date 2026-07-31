@@ -1,8 +1,5 @@
 package com.chase.challenge.schoolsapp
 
-import android.app.AlertDialog
-import android.app.Dialog
-import android.content.DialogInterface
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -14,10 +11,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.chase.challenge.schoolsapp.data.SchoolAndScoreList
-import com.chase.challenge.schoolsapp.data.SchoolAndScoreListItem
-import com.chase.challenge.schoolsapp.data.SchoolList
-import com.chase.challenge.schoolsapp.data.SchoolListItem
 import com.chase.challenge.schoolsapp.databinding.ActivityMainBinding
+import com.chase.challenge.schoolsapp.util.showAlertDialog
 import com.chase.challenge.schoolsapp.viewmodels.NYCSchoolsViewModel
 import com.chase.challenge.schoolsapp.viewmodels.NYCSchoolsViewModelFactory
 import com.chase.challenge.schoolsapp.viewmodels.SocketTimeoutException
@@ -42,19 +37,16 @@ class MainActivity : AppCompatActivity() {
             if(viewModel.isConnectedToNetwork(this))
                 viewModel.fetchListOfSchools()
             else
-                showDialog(getString(R.string.error), getString(R.string.network_error_message), true)
+                showAlertDialog(
+                    title = getString(R.string.error),
+                    message = getString(R.string.network_error_message)
+                ) { finish() }
         }catch (e: SocketTimeoutException){
-            val builder: AlertDialog.Builder = AlertDialog.Builder(this)
-            builder.setTitle(getString(R.string.error))
-            builder.setMessage(getString(R.string.generic_error_message))
-            val dialog: AlertDialog = builder.create()
-            builder.setPositiveButton(getString(R.string.retry)
-            ) { dialog, which ->
-                dialog.dismiss()
-                viewModel.fetchListOfSchools()
-            }
-
-            dialog.show()
+            showAlertDialog(
+                title = getString(R.string.error),
+                message = getString(R.string.generic_error_message),
+                positiveButtonTextResId = R.string.retry
+            ) { viewModel.fetchListOfSchools() }
         }
 
         binding.viewModel = viewModel
@@ -66,7 +58,7 @@ class MainActivity : AppCompatActivity() {
 
         viewModel.getAdapter().onItemClick = { schoolAndScoreItem ->
             val message = String.format(getString(R.string.score_message), schoolAndScoreItem.sat_critical_reading_avg_score, schoolAndScoreItem.sat_writing_avg_score, schoolAndScoreItem.sat_math_avg_score)
-            showDialog(getString(R.string.title_school_scores), message, false)
+            showAlertDialog(getString(R.string.title_school_scores), message)
         }
 
         viewModel.schoolListLiveData.observe(this, Observer { schoolList ->
@@ -88,17 +80,4 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun showDialog(title: String, message: String, isFinish: Boolean) {
-        val builder = AlertDialog.Builder(this)
-        with(builder) {
-            setTitle(title)
-            setMessage(message)
-            setPositiveButton(android.R.string.ok) { dialog, which ->
-                if(isFinish)
-                    finish()
-            }
-        }
-        val alertDialog = builder.create()
-        alertDialog.show()
-    }
 }
