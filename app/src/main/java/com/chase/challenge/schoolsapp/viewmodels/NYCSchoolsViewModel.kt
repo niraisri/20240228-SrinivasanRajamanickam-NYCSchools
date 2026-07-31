@@ -3,24 +3,33 @@ package com.chase.challenge.schoolsapp.viewmodels
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.chase.challenge.schoolsapp.network.NYCSchoolsRestClient
 import com.chase.challenge.schoolsapp.adapter.SchoolsListItemAdapter
 import com.chase.challenge.schoolsapp.data.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.lang.Exception
+import java.io.IOException
+
+enum class SchoolsRequest { SCHOOL_LIST, SCHOOL_SCORES }
+
+data class SchoolsError(val request: SchoolsRequest, val isNetworkError: Boolean, val cause: Throwable)
 
 class NYCSchoolsViewModel (private val nycRestClient: NYCSchoolsRestClient) : ViewModel() {
+    private val TAG = "NYCSchoolsViewModel"
+
     private val _schoolListLiveData = MutableLiveData<SchoolList>()
     val schoolListLiveData: LiveData<SchoolList> get() = _schoolListLiveData
 
     private val _schoolScoreLiveData = MutableLiveData<SchoolScoreList>()
     val schoolScoreLiveData: LiveData<SchoolScoreList> get() = _schoolScoreLiveData
+
+    private val _errorLiveData = MutableLiveData<SchoolsError>()
+    val errorLiveData: LiveData<SchoolsError> get() = _errorLiveData
 
     private var dataAdapter: SchoolsListItemAdapter = SchoolsListItemAdapter()
 
@@ -40,29 +49,32 @@ class NYCSchoolsViewModel (private val nycRestClient: NYCSchoolsRestClient) : Vi
     }
 
     fun fetchListOfSchools() {
-        CoroutineScope(Dispatchers.Main).launch {
+        viewModelScope.launch {
             try {
-                val listOfSchools = nycRestClient.getListOfSchools()
-                withContext(Dispatchers.Main) {
-                    _schoolListLiveData.value = listOfSchools
-                }
-            }catch (e: Exception){
-                throw SocketTimeoutException("API call timed out")
+                _schoolListLiveData.value = nycRestClient.getListOfSchools()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                publishError(SchoolsRequest.SCHOOL_LIST, e)
             }
         }
     }
 
     fun fetchSchoolScores() {
-        CoroutineScope(Dispatchers.Main).launch {
+        viewModelScope.launch {
             try {
-                val scoreOfSchools = nycRestClient.getScoreOfSchools()
-                withContext(Dispatchers.Main) {
-                    _schoolScoreLiveData.value = scoreOfSchools
-                }
-            }catch (e: Exception){
-                throw SocketTimeoutException("API call timed out")
+                _schoolScoreLiveData.value = nycRestClient.getScoreOfSchools()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                publishError(SchoolsRequest.SCHOOL_SCORES, e)
             }
         }
+    }
+
+    private fun publishError(request: SchoolsRequest, cause: Throwable) {
+        Log.e(TAG, "Request $request failed", cause)
+        _errorLiveData.value = SchoolsError(request, cause is IOException, cause)
     }
 
     fun mergeSchoolAndScores(schoolScoreList: SchoolScoreList): SchoolAndScoreList {
@@ -90,20 +102,13 @@ class NYCSchoolsViewModel (private val nycRestClient: NYCSchoolsRestClient) : Vi
 
     fun isConnectedToNetwork(context: Context): Boolean {
         val connectivityManager =
-            context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (connectivityManager != null) {
-            val capabilities =
-                connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
-            if (capabilities != null) {
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
-                    return true
-                }
-            }
-        }
-        return false
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+        val capabilities =
+            connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+                ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 }
-
-class SocketTimeoutException(message: String) : Exception(message)
