@@ -4,9 +4,9 @@ import androidx.annotation.Keep
 
 @Keep
 data class SchoolListItem(
-    val school_name: String,
-    val phone_number: String,
-    val overview_paragraph: String,
-    val dbn: String,
-    val website: String,
-)
+    override val school_name: String,
+    override val phone_number: String,
+    override val overview_paragraph: String,
+    override val dbn: String,
+    override val website: String,
+) : School
