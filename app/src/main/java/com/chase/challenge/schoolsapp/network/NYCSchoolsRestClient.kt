@@ -1,5 +1,6 @@
 package com.chase.challenge.schoolsapp.network
 
+import com.chase.challenge.schoolsapp.BuildConfig
 import com.chase.challenge.schoolsapp.data.SchoolList
 import com.chase.challenge.schoolsapp.data.SchoolScoreList
 import okhttp3.OkHttpClient
@@ -8,7 +9,9 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 class NYCSchoolsRestClient  {
-    private val httpLoggingInterceptor = HttpLoggingInterceptor().setLevel(HttpLoggingInterceptor.Level.BODY)
+    private val httpLoggingInterceptor = HttpLoggingInterceptor().setLevel(
+        if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+    )
     private val httpClient = OkHttpClient.Builder().addInterceptor(httpLoggingInterceptor)
 
 
